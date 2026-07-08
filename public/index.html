@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <title>osu Pad+</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #1a1a1a; font-family: -apple-system, sans-serif; color: #fff; touch-action: none; }
+    #app { width: 100%; height: 100%; display: flex; flex-direction: column; }
+    header { padding: 12px 16px; background: #252525; border-bottom: 1px solid #333; }
+    header h1 { font-size: 16px; margin-bottom: 4px; }
+    header p { font-size: 12px; color: #888; }
+    #status { font-size: 12px; padding: 8px 16px; background: #2a2a2a; border-bottom: 1px solid #333; display: flex; align-items: center; gap: 12px; }
+    #status .dot { width: 8px; height: 8px; border-radius: 50%; background: #e00; }
+    #status .dot.connected { background: #0e0; }
+    #trackpad { flex: 1; background: #111; position: relative; }
+    #trackpad::after { content: 'Apple Pencil 触控区域'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #333; font-size: 20px; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header><h1>osu Pad+</h1><p>Apple Pencil 触控板</p></header>
+    <div id="status"><div class="dot" id="dot"></div><span id="statusText">未连接</span></div>
+    <div id="trackpad"></div>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const trackpad = document.getElementById('trackpad');
+    const statusText = document.getElementById('statusText');
+    const dot = document.getElementById('dot');
+    
+    const socket = io({
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20000
+    });
+    
+    let connected = false;
+    let lastX = 0, lastY = 0;
+
+    socket.on('connect', () => {
+      connected = true;
+      dot.classList.add('connected');
+      statusText.textContent = '已连接';
+    });
+
+    socket.on('disconnect', () => {
+      connected = false;
+      dot.classList.remove('connected');
+      statusText.textContent = '未连接';
+    });
+
+    socket.on('reconnect', () => {
+      statusText.textContent = '已重连';
+      setTimeout(() => { if(connected) statusText.textContent = '已连接'; }, 1000);
+    });
+
+    function getPos(e) {
+      const rect = trackpad.getBoundingClientRect();
+      if (e.touches && e.touches.length > 0) {
+        return { x: e.touches[0].clientX - rect.left, y: e.touches[0].clientY - rect.top };
+      }
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    trackpad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!connected) return;
+      const pos = getPos(e);
+      lastX = pos.x;
+      lastY = pos.y;
+      socket.emit('pointer', { type: 'move', dx: 0, dy: 0 });
+    });
+
+    trackpad.addEventListener('pointermove', (e) => {
+      e.preventDefault();
+      if (!connected || e.buttons === 0) return;
+      
+      const pos = getPos(e);
+      const dx = pos.x - lastX;
+      const dy = pos.y - lastY;
+      lastX = pos.x;
+      lastY = pos.y;
+      
+      socket.emit('pointer', { type: 'move', dx: dx, dy: dy });
+    });
+
+    trackpad.addEventListener('pointerup', (e) => {
+      socket.emit('pointer', { type: 'click' });
+    });
+    
+    trackpad.addEventListener('pointercancel', (e) => {
+      lastX = 0;
+      lastY = 0;
+    });
+
+    document.body.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  </script>
+</body>
+</html>

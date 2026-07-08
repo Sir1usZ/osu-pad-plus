@@ -1,0 +1,17 @@
+{
+  "name": "osu-pad-plus",
+  "version": "1.0.0",
+  "description": "Use iPad + Apple Pencil as a graphics tablet / trackpad for your PC",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2"
+  },
+  "devDependencies": {
+    "electron": "^41.2.1",
+    "pkg": "^5.8.1"
+  }
+}
